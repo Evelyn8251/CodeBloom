@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CodeBloom — Controle Financeiro</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cfc9e;
+    --accent4: #fcb95c;
+    --text: #e8e8f0;
+    --text2: #8888aa;
+    --text3: #55556a;
+    --success: #5cfc9e;
+    --danger: #fc5c7d;
+    --radius: 16px;
+    --radius-sm: 8px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grain */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.5;
+  }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 240px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 32px 0;
+    position: fixed;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    z-index: 100;
+  }
+
+  .logo {
+    padding: 0 24px 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text span { color: var(--accent); }
+  .logo-sub { font-size: 10px; color: var(--text3); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+
+  .nav { flex: 1; padding: 0 12px; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    transition: all 0.2s;
+    margin-bottom: 4px;
+    border: 1px solid transparent;
+  }
+
+  .nav-item:hover { color: var(--text); background: var(--surface2); }
+  .nav-item.active {
+    color: var(--text);
+    background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(252,92,125,0.05));
+    border-color: rgba(124,92,252,0.3);
+  }
+
+  .nav-icon { width: 18px; height: 18px; opacity: 0.8; }
+
+  .sidebar-user {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .user-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  .user-info { overflow: hidden; }
+  .user-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-email { font-size: 11px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Main */
+  .main { margin-left: 240px; flex: 1; padding: 40px; min-height: 100vh; }
+
+  /* Pages */
+  .page { display: none; animation: fadeIn 0.3s ease; }
+  .page.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Page header */
+  .page-header { margin-bottom: 36px; }
+  .page-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+  .page-sub { color: var(--text2); font-size: 13px; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 20px;
+  }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+  /* Stats card */
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .stat-card:nth-child(1)::before { background: var(--accent); }
+  .stat-card:nth-child(2)::before { background: var(--accent2); }
+  .stat-card:nth-child(3)::before { background: var(--accent3); }
+  .stat-card:nth-child(4)::before { background: var(--accent4); }
+
+  .stat-label { font-size: 11px; color: var(--text3); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 12px; }
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    margin-bottom: 4px;
+  }
+  .stat-meta { font-size: 11px; color: var(--text2); }
+
+  /* Forms */
+  .form-group { margin-bottom: 20px; }
+  .form-label { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text2); margin-bottom: 8px; }
+
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    appearance: none;
+  }
+
+  .form-input:focus, .form-select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,92,252,0.15);
+  }
+
+  .form-select { cursor: pointer; }
+  .form-select option { background: var(--surface2); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: var(--radius-sm);
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent), #9c7cfc);
+    color: #fff;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,92,252,0.4); }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: rgba(252,92,125,0.1);
+    border: 1px solid rgba(252,92,125,0.3);
+    color: var(--accent2);
+  }
+  .btn-danger:hover { background: rgba(252,92,125,0.2); }
+
+  .btn-sm { padding: 8px 16px; font-size: 11px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  thead tr { background: var(--surface2); }
+  thead th {
+    padding: 14px 20px;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text3);
+    text-align: left;
+    font-weight: 500;
+  }
+
+  tbody tr {
+    border-top: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: var(--surface2); }
+
+  td {
+    padding: 14px 20px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* User cards */
+  .user-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+
+  .user-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .user-card.selected { border-color: var(--accent); background: rgba(124,92,252,0.05); }
+
+  .user-card-avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .user-card-info { flex: 1; }
+  .user-card-name { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+  .user-card-email { font-size: 12px; color: var(--text2); }
+  .user-card-stats { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 32px;
+    width: 480px;
+    max-width: 90vw;
+    animation: modalIn 0.25s ease;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; }
+
+  .modal-close {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { color: var(--text); border-color: var(--accent2); }
+
+  /* Alert */
+  .alert {
+    padding: 14px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: 20px;
+    display: none;
+  }
+  .alert.show { display: block; }
+  .alert-success { background: rgba(92,252,158,0.1); border: 1px solid rgba(92,252,158,0.3); color: var(--accent3); }
+  .alert-error { background: rgba(252,92,125,0.1); border: 1px solid rgba(252,92,125,0.3); color: var(--accent2); }
+
+  /* Category colors */
+  .cat-alimentacao { color: #fc9c5c; background: rgba(252,156,92,0.1); border-color: rgba(252,156,92,0.3); }
+  .cat-transporte { color: #5caafc; background: rgba(92,170,252,0.1); border-color: rgba(92,170,252,0.3); }
+  .cat-moradia { color: #fc5cdc; background: rgba(252,92,220,0.1); border-color: rgba(252,92,220,0.3); }
+  .cat-saude { color: #5cfc9e; background: rgba(92,252,158,0.1); border-color: rgba(92,252,158,0.3); }
+  .cat-lazer { color: #fcfc5c; background: rgba(252,252,92,0.1); border-color: rgba(252,252,92,0.3); }
+  .cat-educacao { color: #7c5cfc; background: rgba(124,92,252,0.1); border-color: rgba(124,92,252,0.3); }
+  .cat-outros { color: #aaaacc; background: rgba(170,170,200,0.1); border-color: rgba(170,170,200,0.3); }
+
+  /* Chart container */
+  .chart-container { position: relative; height: 280px; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-state-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-state-text { font-size: 14px; }
+
+  /* Report summary */
+  .report-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .report-bar-label { width: 100px; font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .report-bar-track { flex: 1; height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .report-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+  .report-bar-value { width: 80px; text-align: right; font-size: 12px; color: var(--text); }
+
+  /* Dashboard grid */
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+    gap: 20px;
+  }
+
+  .col-span-2 { grid-column: span 2; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { width: 60px; }
+    .sidebar .logo-text, .sidebar .logo-sub, .nav-item span, .sidebar-user .user-info { display: none; }
+    .nav-item { justify-content: center; padding: 12px; }
+    .main { margin-left: 60px; padding: 24px 16px; }
+    .grid-4 { grid-template-columns: 1fr 1fr; }
+    .dash-grid, .grid-2 { grid-template-columns: 1fr; }
+    .col-span-2 { grid-column: span 1; }
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 20px;
+    font-size: 13px;
+    z-index: 2000;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-success { border-left: 3px solid var(--accent3); }
+  .toast-error { border-left: 3px solid var(--accent2); }
+
+  .current-user-banner {
+    background: rgba(124,92,252,0.08);
+    border: 1px solid rgba(124,92,252,0.2);
+    border-radius: var(--radius-sm);
+    padding: 12px 18px;
+    font-size: 12px;
+    color: var(--text2);
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .current-user-banner strong { color: var(--accent); font-family: 'Syne', sans-serif; }
+
+  /* Amount colors */
+  .amount-negative { color: var(--accent2); }
+</style>
+</head>
+<body>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Sidebar -->
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-text">Code<span>Bloom</span></div>
+      <div class="logo-sub">Controle Financeiro</div>
+    </div>
+    <nav class="nav">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+        </svg>
+        <span>Dashboard</span>
+      </div>
+      <div class="nav-item" onclick="showPage('usuarios')">
+        <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <span>Usuários</span>
+      </div>
+      <div class="nav-item" onclick="showPage('gastos')">
+        <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+        <span>Gastos</span>
+      </div>
+      <div class="nav-item" onclick="showPage('relatorios')">
+        <svg class="nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span>Relatórios</span>
+      </div>
+    </nav>
+    <div class="sidebar-user" id="sidebarUser">
+      <div class="user-avatar" id="sidebarAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebarName">Nenhum selecionado</div>
+        <div class="user-email" id="sidebarEmail">Selecione um usuário</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">Visão geral do sistema</div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:20px" id="dashStats">
+        <div class="stat-card">
+          <div class="stat-label">Usuários</div>
+          <div class="stat-value" id="stat-users">0</div>
+          <div class="stat-meta">cadastrados</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Gastos</div>
+          <div class="stat-value" id="stat-total">R$ 0</div>
+          <div class="stat-meta">todos os usuários</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Lançamentos</div>
+          <div class="stat-value" id="stat-entries">0</div>
+          <div class="stat-meta">registros</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Categorias</div>
+          <div class="stat-value" id="stat-cats">0</div>
+          <div class="stat-meta">em uso</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="card">
+          <div class="card-title">Gastos por Categoria</div>
+          <div class="chart-container">
+            <canvas id="chartDoughnut"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Distribuição por Usuário</div>
+          <div class="chart-container">
+            <canvas id="chartBar"></canvas>
+          </div>
+        </div>
+        <div class="card col-span-2">
+          <div class="card-title">Últimos Lançamentos</div>
+          <div id="recentExpenses"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- USUÁRIOS -->
+    <div class="page" id="page-usuarios">
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div>
+          <div class="page-title">Usuários</div>
+          <div class="page-sub">Gerencie os usuários do sistema</div>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modalUser')">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Novo Usuário
+        </button>
+      </div>
+
+      <div class="grid-2" id="userGrid">
+        <div class="empty-state col-span-2">
+          <div class="empty-state-icon">👤</div>
+          <div class="empty-state-text">Nenhum usuário cadastrado</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GASTOS -->
+    <div class="page" id="page-gastos">
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div>
+          <div class="page-title">Gastos</div>
+          <div class="page-sub">Registre e visualize os gastos</div>
+        </div>
+        <button class="btn btn-primary" onclick="openAddExpense()">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          Novo Gasto
+        </button>
+      </div>
+
+      <div id="currentUserBanner" style="display:none" class="current-user-banner">
+        <span>Visualizando: <strong id="bannerUserName">—</strong></span>
+        <button class="btn btn-outline btn-sm" onclick="clearUserFilter()">Ver todos</button>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div class="card-title" style="margin-bottom:0">Lançamentos</div>
+          <div style="display:flex;gap:10px">
+            <select class="form-select" style="width:160px;padding:8px 12px;font-size:12px" id="filterUser" onchange="renderExpenses()">
+              <option value="">Todos usuários</option>
+            </select>
+            <select class="form-select" style="width:160px;padding:8px 12px;font-size:12px" id="filterCat" onchange="renderExpenses()">
+              <option value="">Todas categorias</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Usuário</th>
+                <th>Descrição</th>
+                <th>Categoria</th>
+                <th>Valor</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody"></tbody>
+          </table>
+        </div>
+        <div id="expenseEmpty" class="empty-state" style="display:none">
+          <div class="empty-state-icon">💸</div>
+          <div class="empty-state-text">Nenhum gasto registrado</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RELATÓRIOS -->
+    <div class="page" id="page-relatorios">
+      <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between">
+        <div>
+          <div class="page-title">Relatórios</div>
+          <div class="page-sub">Análise detalhada por categorias</div>
+        </div>
+        <button class="btn btn-outline" onclick="exportReport()">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Exportar CSV
+        </button>
+      </div>
+
+      <div style="margin-bottom:20px;display:flex;gap:12px;align-items:center">
+        <select class="form-select" style="width:200px" id="reportUser" onchange="renderReport()">
+          <option value="">Todos os usuários</option>
+        </select>
+        <select class="form-select" style="width:160px" id="reportMonth" onchange="renderReport()">
+          <option value="">Todos os meses</option>
+        </select>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-title">Por Categoria</div>
+          <div id="reportBars"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Gráfico</div>
+          <div class="chart-container">
+            <canvas id="chartReport"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Resumo Detalhado</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Categoria</th>
+                <th>Qtd. Lançamentos</th>
+                <th>Total</th>
+                <th>% do Total</th>
+                <th>Maior Gasto</th>
+              </tr>
+            </thead>
+            <tbody id="reportTable"></tbody>
+          </table>
+        </div>
+        <div id="reportEmpty" class="empty-state" style="display:none">
+          <div class="empty-state-icon">📊</div>
+          <div class="empty-state-text">Nenhum dado para exibir</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Modal: Novo Usuário -->
+<div class="modal-overlay" id="modalUser">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Novo Usuário</div>
+      <div class="modal-close" onclick="closeModal('modalUser')">×</div>
+    </div>
+    <div id="alertUser"></div>
+    <div class="form-group">
+      <label class="form-label">Nome completo *</label>
+      <input class="form-input" id="userName" placeholder="João da Silva" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">E-mail *</label>
+      <input class="form-input" id="userEmail" type="email" placeholder="joao@email.com" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Telefone</label>
+      <input class="form-input" id="userPhone" placeholder="(11) 99999-9999" />
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modalUser')">Cancelar</button>
+      <button class="btn btn-primary" onclick="addUser()">Cadastrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Novo Gasto -->
+<div class="modal-overlay" id="modalExpense">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Novo Gasto</div>
+      <div class="modal-close" onclick="closeModal('modalExpense')">×</div>
+    </div>
+    <div id="alertExpense"></div>
+    <div class="form-group">
+      <label class="form-label">Usuário *</label>
+      <select class="form-select" id="expenseUser"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição *</label>
+      <input class="form-input" id="expenseDesc" placeholder="Ex: Almoço no restaurante" />
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="form-label">Valor (R$) *</label>
+        <input class="form-input" id="expenseValue" type="number" placeholder="0,00" step="0.01" min="0" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Data *</label>
+        <input class="form-input" id="expenseDate" type="date" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Categoria *</label>
+      <select class="form-select" id="expenseCat">
+        <option value="Alimentação">🍔 Alimentação</option>
+        <option value="Transporte">🚗 Transporte</option>
+        <option value="Moradia">🏠 Moradia</option>
+        <option value="Saúde">💊 Saúde</option>
+        <option value="Lazer">🎮 Lazer</option>
+        <option value="Educação">📚 Educação</option>
+        <option value="Outros">📦 Outros</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal('modalExpense')">Cancelar</button>
+      <button class="btn btn-primary" onclick="addExpense()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  users: [],
+  expenses: [],
+  selectedUser: null,
+  charts: {}
+};
+
+// Load from localStorage
+function loadState() {
+  try {
+    const saved = localStorage.getItem('fintrack_state');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state.users = parsed.users || [];
+      state.expenses = parsed.expenses || [];
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  localStorage.setItem('fintrack_state', JSON.stringify({ users: state.users, expenses: state.expenses }));
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  event && event.currentTarget && event.currentTarget.classList.add('active');
+
+  if (page === 'dashboard') renderDashboard();
+  if (page === 'usuarios') renderUsers();
+  if (page === 'gastos') renderExpenses();
+  if (page === 'relatorios') renderReport();
+}
+
+// Fix nav click
+document.querySelectorAll('.nav-item').forEach((item, i) => {
+  const pages = ['dashboard','usuarios','gastos','relatorios'];
+  item.addEventListener('click', function() {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    this.classList.add('active');
+    showPage(pages[i]);
+  });
+});
+
+// ============================================================
+// MODALS
+// ============================================================
+function openModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', function(e) {
+    if (e.target === this) this.classList.remove('open');
+  });
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+function toast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.className = 'toast toast-' + type;
+  t.innerHTML = (type === 'success' ? '✓ ' : '✕ ') + msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ============================================================
+// USERS
+// ============================================================
+function addUser() {
+  const name = document.getElementById('userName').value.trim();
+  const email = document.getElementById('userEmail').value.trim();
+  const phone = document.getElementById('userPhone').value.trim();
+
+  if (!name || !email) {
+    showAlert('alertUser', 'Preencha nome e e-mail.', 'error'); return;
+  }
+  if (state.users.find(u => u.email === email)) {
+    showAlert('alertUser', 'E-mail já cadastrado.', 'error'); return;
+  }
+
+  const user = { id: Date.now(), name, email, phone, createdAt: new Date().toISOString() };
+  state.users.push(user);
+  saveState();
+  closeModal('modalUser');
+  document.getElementById('userName').value = '';
+  document.getElementById('userEmail').value = '';
+  document.getElementById('userPhone').value = '';
+  toast('Usuário cadastrado com sucesso!');
+  updateSidebarUser(user);
+  renderUsers();
+  updateSelects();
+}
+
+function deleteUser(id) {
+  if (!confirm('Excluir usuário e todos os seus gastos?')) return;
+  state.users = state.users.filter(u => u.id !== id);
+  state.expenses = state.expenses.filter(e => e.userId !== id);
+  if (state.selectedUser && state.selectedUser.id === id) state.selectedUser = null;
+  saveState();
+  renderUsers();
+  updateSidebarUser(null);
+  toast('Usuário removido.', 'error');
+}
+
+function selectUser(id) {
+  const user = state.users.find(u => u.id === id);
+  state.selectedUser = user;
+  updateSidebarUser(user);
+  document.querySelectorAll('.user-card').forEach(c => c.classList.remove('selected'));
+  const card = document.querySelector(`.user-card[data-id="${id}"]`);
+  if (card) card.classList.add('selected');
+  toast(`Usuário "${user.name}" selecionado.`);
+}
+
+function updateSidebarUser(user) {
+  if (!user) {
+    document.getElementById('sidebarAvatar').textContent = '?';
+    document.getElementById('sidebarName').textContent = 'Nenhum selecionado';
+    document.getElementById('sidebarEmail').textContent = 'Selecione um usuário';
+    return;
+  }
+  document.getElementById('sidebarAvatar').textContent = user.name.charAt(0).toUpperCase();
+  document.getElementById('sidebarName').textContent = user.name;
+  document.getElementById('sidebarEmail').textContent = user.email;
+}
+
+function renderUsers() {
+  const grid = document.getElementById('userGrid');
+  if (!state.users.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:span 2"><div class="empty-state-icon">👤</div><div class="empty-state-text">Nenhum usuário cadastrado</div></div>`;
+    return;
+  }
+  grid.innerHTML = state.users.map(u => {
+    const expenses = state.expenses.filter(e => e.userId === u.id);
+    const total = expenses.reduce((s, e) => s + e.value, 0);
+    const isSelected = state.selectedUser && state.selectedUser.id === u.id;
+    return `
+      <div class="user-card ${isSelected ? 'selected' : ''}" data-id="${u.id}" onclick="selectUser(${u.id})">
+        <div class="user-card-avatar">${u.name.charAt(0).toUpperCase()}</div>
+        <div class="user-card-info">
+          <div class="user-card-name">${u.name}</div>
+          <div class="user-card-email">${u.email}</div>
+          <div class="user-card-stats">${expenses.length} lançamentos · ${fmtMoney(total)}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteUser(${u.id})">Excluir</button>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================
+// EXPENSES
+// ============================================================
+function openAddExpense() {
+  updateSelectsExpense();
+  document.getElementById('expenseDate').value = new Date().toISOString().split('T')[0];
+  openModal('modalExpense');
+}
+
+function addExpense() {
+  const userId = parseInt(document.getElementById('expenseUser').value);
+  const desc = document.getElementById('expenseDesc').value.trim();
+  const value = parseFloat(document.getElementById('expenseValue').value);
+  const date = document.getElementById('expenseDate').value;
+  const cat = document.getElementById('expenseCat').value;
+
+  if (!userId || !desc || !value || !date) {
+    showAlert('alertExpense', 'Preencha todos os campos obrigatórios.', 'error'); return;
+  }
+  if (value <= 0) {
+    showAlert('alertExpense', 'O valor deve ser positivo.', 'error'); return;
+  }
+
+  const expense = { id: Date.now(), userId, desc, value, date, cat, createdAt: new Date().toISOString() };
+  state.expenses.push(expense);
+  saveState();
+  closeModal('modalExpense');
+  document.getElementById('expenseDesc').value = '';
+  document.getElementById('expenseValue').value = '';
+  toast('Gasto registrado!');
+  renderExpenses();
+}
+
+function deleteExpense(id) {
+  state.expenses = state.expenses.filter(e => e.id !== id);
+  saveState();
+  renderExpenses();
+  toast('Gasto removido.', 'error');
+}
+
+function renderExpenses() {
+  const filterUser = document.getElementById('filterUser').value;
+  const filterCat = document.getElementById('filterCat').value;
+
+  let expenses = [...state.expenses].sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (filterUser) expenses = expenses.filter(e => e.userId == filterUser);
+  if (filterCat) expenses = expenses.filter(e => e.cat === filterCat);
+
+  const tbody = document.getElementById('expenseTableBody');
+  const empty = document.getElementById('expenseEmpty');
+
+  if (!expenses.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = expenses.map(e => {
+    const user = state.users.find(u => u.id === e.userId);
+    const catClass = catToClass(e.cat);
+    return `
+      <tr>
+        <td>${fmtDate(e.date)}</td>
+        <td>${user ? user.name : '—'}</td>
+        <td>${e.desc}</td>
+        <td><span class="badge ${catClass}">${e.cat}</span></td>
+        <td class="amount-negative" style="font-family:'Syne',sans-serif;font-weight:600">${fmtMoney(e.value)}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteExpense(${e.id})">Excluir</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function clearUserFilter() {
+  state.selectedUser = null;
+  updateSidebarUser(null);
+  document.getElementById('currentUserBanner').style.display = 'none';
+}
+
+// ============================================================
+// REPORTS
+// ============================================================
+function renderReport() {
+  const filterUser = document.getElementById('reportUser').value;
+  const filterMonth = document.getElementById('reportMonth').value;
+
+  let expenses = [...state.expenses];
+  if (filterUser) expenses = expenses.filter(e => e.userId == filterUser);
+  if (filterMonth) expenses = expenses.filter(e => e.date.startsWith(filterMonth));
+
+  // Group by category
+  const cats = {};
+  expenses.forEach(e => {
+    if (!cats[e.cat]) cats[e.cat] = { total: 0, count: 0, max: 0, maxDesc: '' };
+    cats[e.cat].total += e.value;
+    cats[e.cat].count++;
+    if (e.value > cats[e.cat].max) { cats[e.cat].max = e.value; cats[e.cat].maxDesc = e.desc; }
+  });
+
+  const grandTotal = Object.values(cats).reduce((s, c) => s + c.total, 0);
+
+  // Bars
+  const barsEl = document.getElementById('reportBars');
+  const tableEl = document.getElementById('reportTable');
+  const emptyEl = document.getElementById('reportEmpty');
+
+  const catColors = {
+    'Alimentação': '#fc9c5c', 'Transporte': '#5caafc', 'Moradia': '#fc5cdc',
+    'Saúde': '#5cfc9e', 'Lazer': '#fcfc5c', 'Educação': '#7c5cfc', 'Outros': '#aaaacc'
+  };
+
+  if (!Object.keys(cats).length) {
+    barsEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-text">Sem dados</div></div>';
+    tableEl.innerHTML = '';
+    emptyEl.style.display = 'block';
+    renderReportChart([], []);
+    return;
+  }
+
+  emptyEl.style.display = 'none';
+  const sorted = Object.entries(cats).sort((a, b) => b[1].total - a[1].total);
+  const maxVal = sorted[0][1].total;
+
+  barsEl.innerHTML = sorted.map(([cat, data]) => `
+    <div class="report-bar">
+      <div class="report-bar-label">${cat}</div>
+      <div class="report-bar-track">
+        <div class="report-bar-fill" style="width:${(data.total/maxVal*100).toFixed(1)}%;background:${catColors[cat]||'#7c5cfc'}"></div>
+      </div>
+      <div class="report-bar-value">${fmtMoney(data.total)}</div>
+    </div>
+  `).join('');
+
+  tableEl.innerHTML = sorted.map(([cat, data]) => `
+    <tr>
+      <td><span class="badge ${catToClass(cat)}">${cat}</span></td>
+      <td>${data.count}</td>
+      <td style="font-family:'Syne',sans-serif;font-weight:600;color:var(--accent2)">${fmtMoney(data.total)}</td>
+      <td>${((data.total/grandTotal)*100).toFixed(1)}%</td>
+      <td style="color:var(--text2)">${fmtMoney(data.max)} (${data.maxDesc})</td>
+    </tr>
+  `).join('');
+
+  renderReportChart(sorted.map(e => e[0]), sorted.map(e => e[1].total));
+}
+
+function renderReportChart(labels, values) {
+  if (state.charts.report) state.charts.report.destroy();
+  const catColors = {
+    'Alimentação': '#fc9c5c', 'Transporte': '#5caafc', 'Moradia': '#fc5cdc',
+    'Saúde': '#5cfc9e', 'Lazer': '#fcfc5c', 'Educação': '#7c5cfc', 'Outros': '#aaaacc'
+  };
+
+  const ctx = document.getElementById('chartReport').getContext('2d');
+  state.charts.report = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: labels.map(l => catColors[l] || '#7c5cfc'),
+        borderColor: '#0a0a0f',
+        borderWidth: 3,
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#8888aa', font: { family: 'DM Mono', size: 11 }, padding: 12 } },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${fmtMoney(ctx.raw)}`
+          }
+        }
+      }
+    }
+  });
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function renderDashboard() {
+  document.getElementById('stat-users').textContent = state.users.length;
+  const total = state.expenses.reduce((s, e) => s + e.value, 0);
+  document.getElementById('stat-total').textContent = fmtMoney(total);
+  document.getElementById('stat-entries').textContent = state.expenses.length;
+  const cats = new Set(state.expenses.map(e => e.cat));
+  document.getElementById('stat-cats').textContent = cats.size;
+
+  // Recent expenses
+  const recent = [...state.expenses].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,5);
+  const recentEl = document.getElementById('recentExpenses');
+  if (!recent.length) {
+    recentEl.innerHTML = '<div class="empty-state"><div class="empty-state-icon">💸</div><div class="empty-state-text">Nenhum lançamento ainda</div></div>';
+  } else {
+    recentEl.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Data</th><th>Usuário</th><th>Descrição</th><th>Categoria</th><th>Valor</th></tr></thead>
+          <tbody>
+            ${recent.map(e => {
+              const user = state.users.find(u => u.id === e.userId);
+              return `<tr>
+                <td>${fmtDate(e.date)}</td>
+                <td>${user ? user.name : '—'}</td>
+                <td>${e.desc}</td>
+                <td><span class="badge ${catToClass(e.cat)}">${e.cat}</span></td>
+                <td class="amount-negative" style="font-family:'Syne',sans-serif;font-weight:600">${fmtMoney(e.value)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  // Doughnut chart
+  if (state.charts.doughnut) state.charts.doughnut.destroy();
+  const catGroups = {};
+  state.expenses.forEach(e => { catGroups[e.cat] = (catGroups[e.cat] || 0) + e.value; });
+  const catColors2 = ['#fc9c5c','#5caafc','#fc5cdc','#5cfc9e','#fcfc5c','#7c5cfc','#aaaacc'];
+  const catKeys = Object.keys(catGroups);
+  const ctx1 = document.getElementById('chartDoughnut').getContext('2d');
+  state.charts.doughnut = new Chart(ctx1, {
+    type: 'doughnut',
+    data: {
+      labels: catKeys,
+      datasets: [{
+        data: catKeys.map(k => catGroups[k]),
+        backgroundColor: catKeys.map((_, i) => catColors2[i % catColors2.length]),
+        borderColor: '#0a0a0f', borderWidth: 3, hoverOffset: 8
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'right', labels: { color: '#8888aa', font: { family: 'DM Mono', size: 11 }, padding: 12 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${fmtMoney(ctx.raw)}` } }
+      },
+      cutout: '65%'
+    }
+  });
+
+  // Bar chart by user
+  if (state.charts.bar) state.charts.bar.destroy();
+  const userTotals = state.users.map(u => ({
+    name: u.name.split(' ')[0],
+    total: state.expenses.filter(e => e.userId === u.id).reduce((s, e) => s + e.value, 0)
+  }));
+  const ctx2 = document.getElementById('chartBar').getContext('2d');
+  state.charts.bar = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: userTotals.map(u => u.name),
+      datasets: [{
+        label: 'Total Gasto',
+        data: userTotals.map(u => u.total),
+        backgroundColor: 'rgba(124,92,252,0.6)',
+        borderColor: '#7c5cfc',
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { grid: { color: '#2a2a3a' }, ticks: { color: '#8888aa', font: { family: 'DM Mono', size: 11 }, callback: v => 'R$ ' + v } },
+        x: { grid: { display: false }, ticks: { color: '#8888aa', font: { family: 'DM Mono', size: 11 } } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function fmtMoney(v) {
+  return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function fmtDate(d) {
+  const [y, m, day] = d.split('-');
+  return `${day}/${m}/${y}`;
+}
+
+function catToClass(cat) {
+  const map = {
+    'Alimentação': 'cat-alimentacao', 'Transporte': 'cat-transporte',
+    'Moradia': 'cat-moradia', 'Saúde': 'cat-saude',
+    'Lazer': 'cat-lazer', 'Educação': 'cat-educacao', 'Outros': 'cat-outros'
+  };
+  return map[cat] || 'cat-outros';
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.className = 'alert show alert-' + type;
+  el.textContent = msg;
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+function updateSelects() {
+  updateSelectsExpense();
+  // Filter selects
+  const fuEl = document.getElementById('filterUser');
+  const ruEl = document.getElementById('reportUser');
+  const opts = '<option value="">Todos os usuários</option>' + state.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+  fuEl.innerHTML = opts;
+  ruEl.innerHTML = opts;
+
+  // Categories filter
+  const fcEl = document.getElementById('filterCat');
+  const cats = [...new Set(state.expenses.map(e => e.cat))];
+  fcEl.innerHTML = '<option value="">Todas categorias</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+  // Months
+  const months = [...new Set(state.expenses.map(e => e.date.substring(0,7)))].sort().reverse();
+  document.getElementById('reportMonth').innerHTML = '<option value="">Todos os meses</option>' + months.map(m => {
+    const [y, mo] = m.split('-');
+    const monthNames = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+    return `<option value="${m}">${monthNames[parseInt(mo)]} ${y}</option>`;
+  }).join('');
+}
+
+function updateSelectsExpense() {
+  document.getElementById('expenseUser').innerHTML = state.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('') || '<option value="">Nenhum usuário</option>';
+  if (state.selectedUser) document.getElementById('expenseUser').value = state.selectedUser.id;
+}
+
+function exportReport() {
+  const filterUser = document.getElementById('reportUser').value;
+  let expenses = filterUser ? state.expenses.filter(e => e.userId == filterUser) : [...state.expenses];
+
+  const header = 'Data,Usuário,Descrição,Categoria,Valor\n';
+  const rows = expenses.map(e => {
+    const user = state.users.find(u => u.id === e.userId);
+    return `${e.date},"${user ? user.name : ''}","${e.desc}","${e.cat}","${e.value.toFixed(2)}"`;
+  }).join('\n');
+
+  const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'relatorio_fintrack.csv';
+  a.click();
+  toast('Relatório exportado!');
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadState();
+updateSelects();
+renderDashboard();
+
+// Seed data if empty
+if (!state.users.length) {
+  state.users = [
+    { id: 1, name: 'Maria Silva', email: 'maria@email.com', phone: '(11) 99999-0001', createdAt: new Date().toISOString() },
+    { id: 2, name: 'Carlos Santos', email: 'carlos@email.com', phone: '(11) 99999-0002', createdAt: new Date().toISOString() }
+  ];
+  const now = new Date();
+  const dates = (n) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - n);
+    return d.toISOString().split('T')[0];
+  };
+  state.expenses = [
+    { id: 101, userId: 1, desc: 'Supermercado', value: 320.50, date: dates(2), cat: 'Alimentação', createdAt: new Date().toISOString() },
+    { id: 102, userId: 1, desc: 'Uber', value: 28.90, date: dates(3), cat: 'Transporte', createdAt: new Date().toISOString() },
+    { id: 103, userId: 1, desc: 'Netflix', value: 44.90, date: dates(5), cat: 'Lazer', createdAt: new Date().toISOString() },
+    { id: 104, userId: 1, desc: 'Farmácia', value: 67.30, date: dates(7), cat: 'Saúde', createdAt: new Date().toISOString() },
+    { id: 105, userId: 2, desc: 'Aluguel', value: 1800.00, date: dates(1), cat: 'Moradia', createdAt: new Date().toISOString() },
+    { id: 106, userId: 2, desc: 'Restaurante', value: 89.50, date: dates(4), cat: 'Alimentação', createdAt: new Date().toISOString() },
+    { id: 107, userId: 2, desc: 'Curso Online', value: 149.90, date: dates(6), cat: 'Educação', createdAt: new Date().toISOString() },
+    { id: 108, userId: 2, desc: 'Gasolina', value: 210.00, date: dates(8), cat: 'Transporte', createdAt: new Date().toISOString() },
+  ];
+  saveState();
+  updateSelects();
+  renderDashboard();
+  updateSidebarUser(state.users[0]);
+  state.selectedUser = state.users[0];
+}
+</script>
+<footer style="margin-left:240px;padding:16px 40px;text-align:right;font-size:11px;color:#55556a;letter-spacing:0.5px;border-top:1px solid #2a2a3a;">
+  feito por <span style="color:#7c5cfc">Evelyn Rodrigues</span>
+</footer>
+</body>
+</html>
